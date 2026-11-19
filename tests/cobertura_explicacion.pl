@@ -27,6 +27,7 @@
 :- use_module(library(apply)).
 :- use_module(library(aggregate)).
 :- use_module(library(random)).
+:- use_module(library(time)).
 :- use_module('../src/turnos').
 :- use_module('../src/jugador').
 :- use_module('../src/deduccion').
@@ -150,11 +151,21 @@ comprobar_carta(Id, _, R, Reales, C, Estado) :-
     ;   true
     ).
 
+% Igual que en el juego (explicar_una/4): una búsqueda que pasa del límite
+% (2 s, o el flag sherlog_limite_explicacion) cuenta como "no sé explicarla"
+% y se anota aparte. Sin límite, la búsqueda de una prueba que no existe
+% puede no terminar nunca.
+con_limite(Meta) :-
+    (   current_prolog_flag(sherlog_limite_explicacion, L0) -> L = L0 ; L = 2.0 ),
+    catch(call_with_time_limit(L, once(Meta)), time_limit_exceeded, agotado).
+
+agotado :- suma(tiempos_agotados, 1), fail.
+
 % Qué sabe probar el metaintérprete de la carta, y cuánto tarda.
 estado_probado(R, C, Probado, Segundos) :-
     statistics(cputime, T0),
-    (   prueba(R, en_sobre(C), _)   -> Probado = en_sobre
-    ;   prueba(R, descartada(C), _) -> Probado = descartada
+    (   con_limite(prueba(R, en_sobre(C), _))   -> Probado = en_sobre
+    ;   con_limite(prueba(R, descartada(C), _)) -> Probado = descartada
     ;   Probado = ninguno
     ),
     statistics(cputime, T1),
@@ -165,7 +176,7 @@ comprobar_acusacion(Jugadores, Quien, Cartas) :-
     member(jugador(Quien, _, mente(_, _, R)), Jugadores),
     !,
     suma(acusaciones, 1),
-    (   forall(member(C, Cartas), prueba(R, en_sobre(C), _))
+    (   forall(member(C, Cartas), con_limite(prueba(R, en_sobre(C), _)))
     ->  suma(acusaciones_explicadas, 1)
     ;   suma(acusaciones_sin_explicar, 1)
     ).
@@ -182,7 +193,7 @@ informe(Total, Bien) :-
     valor(motor_descartada, MD), valor(explica_descartada, ED),
     valor(motor_sobre, MS), valor(explica_sobre, ES),
     valor(acusaciones, Ac), valor(acusaciones_explicadas, AE),
-    valor(segundos_maximos, Max), valor(tiempo, TQ),
+    valor(segundos_maximos, Max), valor(tiempo, TQ), valor(tiempos_agotados, Ag),
     pct(ED, MD, PD), pct(ES, MS, PS), pct(AE, Ac, PA),
     (   Q > 0 -> Media is 1000 * TQ / Q ; Media = 0 ),
     format("~nPartidas: ~w · cartas miradas (IA, turno, carta): ~w · tiempo total ~1f s~n", [P, Q, Total]),
@@ -191,6 +202,7 @@ informe(Total, Bien) :-
     format("Cartas en el sobre que el motor sabe: ~w · explicadas: ~w (~1f %)~n", [MS, ES, PS]),
     format("Acusaciones (de las IAs que acusaron): ~w · con las 3 cartas explicadas: ~w (~1f %)~n", [Ac, AE, PA]),
     format("Tiempo por carta: ~3f ms de media, ~3f s el máximo~n", [Media, Max]),
+    format("Búsquedas que pasaron el límite de tiempo (contadas como no explicadas): ~w~n", [Ag]),
     (   Contra =:= 0 -> Bien = true ; Bien = false ).
 
 pct(_, 0, 100.0) :- !.
