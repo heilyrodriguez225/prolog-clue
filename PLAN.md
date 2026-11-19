@@ -318,7 +318,7 @@ El motor CLP(FD) deduce pero no sabe explicar: sus restricciones no guardan el p
 
 **Regla principal:** al final de F2 tiene que existir un juego completo en consola. Todo lo posterior es mejora.
 
-Estado de la F2: la partida completa en consola **ya existe** (`swipl src/jugar.pl`).
+Estado: F0 a F3 están hechas, con el juego completo en consola y en navegador. En F4 quedan las pruebas con otras personas, el informe (`docs/INFORME.md`) y la demo.
 
 ## §6 Conceptos del curso
 
@@ -328,5 +328,5 @@ Estado de la F2: la partida completa en consola **ya existe** (`swipl src/jugar.
 | Conf. 3 | Resolución SLD, backtracking | Búsqueda de mundos posibles |
 | Conf. 4 | Corte y negación | "No pudo refutar", control de turnos |
 | Conf. 5 | Aritmética | Probabilidades y ganancia de información |
-| Conf. 6 | Metaprogramación | `findall`/`aggregate_all`, estado con `assert`, metaintérprete |
+| Conf. 6 | Metaprogramación | `findall`/`aggregate_all`, metaintérprete (el estado NO se guarda con `assert`: ver §2) |
 | Extra | CLP(FD) | Todo `deduccion.pl` |
