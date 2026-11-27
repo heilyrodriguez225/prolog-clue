@@ -322,7 +322,7 @@ El motor CLP(FD) deduce pero no sabe explicar: sus restricciones no guardan el p
 
 **Regla principal:** al final de F2 tiene que existir un juego completo en consola. Todo lo posterior es mejora.
 
-Estado: las cinco fases están hechas. El juego se juega en consola y en navegador, y el informe está en `docs/INFORME.md`. Solo falta preparar la demo de la defensa (#29).
+Estado: **proyecto terminado**. Las cinco fases están hechas: el juego se juega en consola y en navegador, y el informe está en `docs/INFORME.md`.
 
 ## §6 Conceptos del curso
 
