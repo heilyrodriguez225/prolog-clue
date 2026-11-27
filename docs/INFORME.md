@@ -2,22 +2,20 @@
 
 Proyecto final de Programación Declarativa. SWI-Prolog 10 (el CI usa `swipl:stable`). Repositorio: https://github.com/heilyrodriguez225/prolog-clue
 
-> Estado del borrador: completo salvo la sección 8.4 (pruebas con otras personas, issue #26), que se rellena cuando terminen las pruebas.
-
 ## 1. Introducción y reglas del juego
 
-Sherlog es un juego de deducción al estilo Clue. Hay 21 cartas (6 sospechosos, 6 armas, 9 lugares). Una de cada tipo está en un sobre; las otras 18 se reparten entre los jugadores. Gana quien descubra el sobre.
+Sherlog es un juego de deducción al estilo Clue. Hay 21 cartas (6 sospechosos, 6 armas y 9 lugares). Una de cada tipo va a un sobre y las otras 18 se reparten entre los jugadores. Gana quien descubra el contenido del sobre.
 
-- **No hay tablero ni dados.** En su turno, cada jugador sugiere "fue X con Y en Z".
-- Se pregunta en orden a los siguientes jugadores. El primero que tenga alguna de las tres cartas enseña **una** solo a quien sugirió. Los demás ven quién refutó y quién no pudo, pero no la carta.
-- Una acusación acertada gana; una fallida elimina al jugador (sigue refutando). Si el eliminado es el humano, la partida termina.
-- Juega una persona contra 2 a 4 IAs, cada una de un nivel (azar, fácil, media o difícil) a elección.
+- No hay tablero ni dados. En su turno, cada jugador sugiere "fue X con Y en Z".
+- Se pregunta en orden a los siguientes jugadores. El primero que tenga alguna de las tres cartas enseña **una**, solo a quien sugirió. Los demás ven quién refutó y quién no pudo, pero no la carta.
+- Una acusación acertada gana. Una fallida elimina al jugador, que sigue refutando. Si el eliminado es el humano, la partida termina.
+- Juega una persona contra 2 a 4 IAs, cada una con su nivel: azar, fácil, media o difícil.
 
-Lo importante del proyecto no es el juego sino **cómo piensan las IAs**: cada cosa que ven en la mesa se convierte en una restricción lógica y un motor CLP(FD) deduce qué cartas pueden estar en el sobre. Después, un metaintérprete explica la deducción en español.
+El objetivo del proyecto es **cómo razonan las IAs**: cada observación se convierte en una restricción y un motor CLP(FD) deduce qué cartas pueden estar en el sobre. Un metaintérprete explica después esas deducciones en español.
 
-Se puede jugar por consola (`swipl src/jugar.pl`) o en el navegador (`swipl src/servir.pl`), con una libreta asistida por el motor, un modo demo (IAs jugando solas) y una pantalla final que explica por qué acusó la IA ganadora.
+Se juega por consola (`swipl src/jugar.pl`) o en el navegador (`swipl src/servir.pl`). La versión web tiene una libreta asistida por el motor, un modo demo con IAs jugando solas y una pantalla final que explica la acusación de la IA ganadora.
 
-## 2. Cómo se representa el conocimiento: restricciones, no estado
+## 2. Representación del conocimiento
 
 ### 2.1 El modelo
 
@@ -37,11 +35,11 @@ modelo(Reparto, P) :-
     global_cardinality(Ds, [0-3|Cuentas]).         % 3 en el sobre; N_j cartas al jugador j
 ```
 
-`global_cardinality/2` dice de golpe cuántas cartas tiene cada dueño. La restricción `uno_en_sobre` usa reificación (`B #<==> (D #= 0)` y `sum(Bs, #=, 1)`).
+`global_cardinality/2` fija cuántas cartas tiene cada dueño. `uno_en_sobre` usa reificación: `B #<==> (D #= 0)` y `sum(Bs, #=, 1)`.
 
 ### 2.2 Cada observación es una restricción
 
-| Lo que ocurre | Restricción (`src/deduccion.pl`) |
+| Observación | Restricción |
 |---|---|
 | Tengo estas cartas / me enseñaron la carta C | `D #= J` |
 | J no pudo refutar | `D #\= J` para las tres cartas |
@@ -54,7 +52,7 @@ refuto(conocimiento(_, P), J, [A, B, C]) :-
     (DA #= J) #\/ (DB #= J) #\/ (DC #= J).
 ```
 
-Con esto la IA **no escribe reglas de deducción a mano**: la propagación de restricciones descarta cartas sola. Para saber qué cartas *pueden* estar en el sobre se comprueba, carta por carta, si existe al menos un mundo coherente; la IA acusa cuando de cada tipo queda una sola:
+No hay reglas de deducción escritas a mano: la propagación de restricciones descarta las cartas. Para saber qué cartas *pueden* estar en el sobre se comprueba, carta por carta, si existe al menos un mundo coherente. La IA acusa cuando de cada tipo queda una sola:
 
 ```prolog
 solucion_segura(K, sobre(S, A, L)) :-
@@ -63,24 +61,24 @@ solucion_segura(K, sobre(S, A, L)) :-
     posibles_de_tipo(K, lugar, [L]).
 ```
 
-### 2.3 Por qué no se copia ni se guarda con `assert`
+### 2.3 Por qué no se usa `assert`
 
-El estado de la partida es un **término que se pasa de turno en turno** (`partida(Sobre, Manos, Turno, Eliminados, Historial)`), sin `assert`. Hay una razón técnica concreta: **`assert` copia el término y la copia pierde las restricciones CLP(FD)**, que viven en los atributos de las variables. Lo mismo pasa con `findall`, `forall` y las lambdas de `yall`, que copian o deshacen. Por eso las observaciones se añaden con `maplist` y predicados auxiliares, nunca con `forall` ni lambdas, y el conocimiento `K` es un único término mutado por sus restricciones. (El servidor web sí guarda la partida en curso, pero publica una *foto* en JSON; las restricciones no pasan por ahí.)
+El estado de la partida es un término que se pasa de turno en turno: `partida(Sobre, Manos, Turno, Eliminados, Historial)`. No se guarda con `assert` porque **`assert` copia el término y la copia pierde las restricciones CLP(FD)**, que viven en los atributos de las variables. Lo mismo ocurre con `findall`, `forall` y las lambdas de `yall`, que copian o deshacen los enlaces. Por eso las observaciones se añaden con `maplist` y predicados auxiliares, y el conocimiento `K` es un único término cuyas variables acumulan las restricciones. El servidor web guarda la partida en curso, pero lo que publica es una foto en JSON; las restricciones no pasan por ahí.
 
 ## 3. Relación con el temario
 
-| Concepto | Dónde se ve en el proyecto |
+| Concepto | Dónde se usa |
 |---|---|
-| **Hechos y reglas, unificación** (Conf. 1–2) | `juego.pl` (el mazo como hechos `carta(Tipo, Nombre)`); las reglas del metaintérprete son datos `regla(Nombre, Cabeza, Cuerpo)` |
-| **Backtracking** (Conf. 3) | Búsqueda de mundos posibles con `labeling`; el metaintérprete busca la prueba más corta por profundidad creciente |
-| **Corte y negación** (Conf. 4) | "No pudo refutar" (`\+ memberchk`, `D #\= J`); `->` para evitar puntos de elección; `once/1` para no duplicar pruebas |
-| **Aritmética** (Conf. 5) | Probabilidades por muestreo y entropía de la ganancia de información |
-| **Metaprogramación** (Conf. 6) | `explicacion.pl`: un metaintérprete que devuelve el árbol de la prueba; `findall`/`aggregate_all`; la IA mira el término `K` desde fuera |
-| **CLP(FD)** (extra) | Todo `deduccion.pl`: `ins`, `global_cardinality`, reificación, `#\/` |
+| Hechos, reglas y unificación | `juego.pl` (el mazo como hechos `carta(Tipo, Nombre)`); las reglas del metaintérprete son datos `regla(Nombre, Cabeza, Cuerpo)` |
+| Backtracking | Búsqueda de mundos posibles con `labeling`; búsqueda de la prueba más corta por profundidad creciente |
+| Corte y negación | "No pudo refutar" (`\+ memberchk`, `D #\= J`); `->` para no dejar puntos de elección; `once/1` para no duplicar pruebas |
+| Aritmética | Probabilidades por muestreo y entropía en la IA difícil |
+| Metaprogramación | `explicacion.pl`, un metaintérprete que devuelve el árbol de la prueba; `findall`/`aggregate_all` |
+| CLP(FD) | Todo `deduccion.pl`: `ins`, `global_cardinality`, reificación, `#\/` |
 
-### 3.1 Aritmética: entropía como criterio de la IA difícil
+### 3.1 Aritmética: la entropía de la IA difícil
 
-Para cada sugerencia candidata y cada mundo posible se calcula quién refutaría y con qué carta; se agrupan los mundos por respuesta y se mide cuánta incertidumbre sobre el sobre queda en cada grupo. Se elige la sugerencia con menos entropía esperada:
+Para cada sugerencia candidata y cada mundo posible se calcula quién refutaría y con qué carta. Los mundos se agrupan por respuesta y se mide la incertidumbre sobre el sobre que queda en cada grupo. Se elige la sugerencia con menor entropía esperada:
 
 ```prolog
 suma_de_entropia(Total, _-Pesos, H0, H) :-
@@ -91,7 +89,7 @@ suma_de_entropia(Total, _-Pesos, H0, H) :-
 
 ### 3.2 Metaprogramación: el metaintérprete
 
-El motor CLP(FD) deduce pero no sabe explicar: las restricciones no guardan el porqué. Por eso la explicación va aparte (`src/explicacion.pl`). Las reglas son datos:
+El motor CLP(FD) deduce, pero no explica: las restricciones no guardan el porqué. La explicación va aparte, en `src/explicacion.pl`, con las reglas escritas como datos:
 
 ```prolog
 regla(me_la_enseno, tiene(J, C),
@@ -102,20 +100,29 @@ regla(otro_la_tiene, no_tiene(J, C),
       [ tiene(J2, C), J2 \== J ]).
 ```
 
-y el metaintérprete `prueba(Registro, Meta, Arbol)` las recorre con profundidad creciente (hasta 6), de modo que sale la prueba más corta y las reglas que se llaman unas a otras (`tiene`/`no_tiene`) no se quedan dando vueltas. El árbol (`hecho(Obs)` / `por(Regla, Meta, Hijos)`) se pasa a texto citando turnos y nombres: *"La carta X está en el sobre, porque ninguno de los N jugadores tiene esa carta: …"*.
+`prueba(Registro, Meta, Arbol)` las recorre por profundidad creciente (hasta 6). Así sale la prueba más corta y las reglas que se llaman entre sí (`tiene`/`no_tiene`) no entran en bucle. El árbol (`hecho(Obs)` / `por(Regla, Meta, Hijos)`) se convierte en texto con turnos y nombres: *"La carta X está en el sobre, porque ninguno de los N jugadores tiene esa carta: …"*.
 
-Se contrastó con el motor (`tests/cobertura_explicacion.pl`): **corrección** (lo que prueba nunca contradice al motor ni al sobre real: 0 contradicciones) y **cobertura** (con 30 partidas, semilla 2026 y 45 738 cartas miradas, la explicación cubre el 88,0 % de las cartas descartadas que el motor sabe y el 94,0 % de las que están en el sobre, y explica las tres cartas en 24 de 30 acusaciones, el 80 %. Cada búsqueda tiene un límite de 2 s, igual que en el juego; 127 lo superaron y cuentan como no explicadas). Lo que no explica son razonamientos que combinan varias refutaciones a la vez o que exigen buscar; el motor sí los deduce. Esa diferencia, motor que deduce y metaintérprete que explica, es en sí un resultado del proyecto.
+Se contrastó con el motor en `tests/cobertura_explicacion.pl`, con 30 partidas y 45 738 cartas evaluadas:
 
-## 4. Los niveles de IA y sus resultados
+| Medida | Resultado |
+|---|---|
+| Contradicciones con el motor o con el sobre real | 0 |
+| Cartas descartadas que el motor sabe y se explican | 88,0 % |
+| Cartas del sobre que el motor sabe y se explican | 94,0 % |
+| Acusaciones con las tres cartas explicadas | 24 de 30 (80 %) |
+
+Cada búsqueda tiene un límite de 2 s, igual que en el juego; 127 lo superaron y cuentan como no explicadas. Lo que no se explica son razonamientos que combinan varias refutaciones o que exigen buscar, y que el motor sí deduce.
+
+## 4. Niveles de IA y resultados
 
 | Nivel | Comportamiento |
 |---|---|
-| Azar | Sugiere y acusa casi al azar (acusa mal a menudo) |
-| Fácil | Sugiere entre las cartas que no ha visto; solo recuerda las que le enseñan; acusa cuando le queda una de cada tipo |
-| Media | Convierte todo lo que ve en restricciones, sugiere entre las cartas que aún pueden estar en el sobre y acusa solo cuando `solucion_segura/2` lo demuestra, así que **nunca acusa mal** |
+| Azar | Sugiere y acusa casi al azar |
+| Fácil | Sugiere entre las cartas que no ha visto; solo recuerda las que le enseñan |
+| Media | Convierte todo lo que ve en restricciones y acusa solo cuando `solucion_segura/2` lo demuestra (nunca acusa mal) |
 | Difícil | Como la media, pero elige la sugerencia que más reduce la entropía |
 
-**Torneo** (`tests/torneo.pl`): las 20 combinaciones de 3 niveles, 100 partidas cada una (2000 partidas), con los asientos rotando y semilla fija. Si todos jugaran igual cada uno ganaría 1 de cada 3.
+**Torneo** (`tests/torneo.pl`): las 20 combinaciones de 3 niveles, con 100 partidas cada una (2000 en total), asientos rotando y semilla fija. Si todos jugaran igual, cada nivel ganaría 1 de cada 3.
 
 | Nivel | Victorias | Esperadas | Ventaja | Eliminado por acusar mal |
 |---|---:|---:|---:|---:|
@@ -124,78 +131,62 @@ Se contrastó con el motor (`tests/cobertura_explicacion.pl`): **corrección** (
 | media | 778 | 500 | 1,56x | 0 % |
 | difícil | 819 | 500 | 1,64x | 0 % |
 
-La mayor diferencia está entre "deducir con restricciones" (media y difícil) y no hacerlo (fácil y azar). La difícil casi no mejora a la media (1,64x frente a 1,56x), y la causa es clara: **ambas acusan en el mismo momento**, cuando el motor demuestra la solución; la difícil solo se diferencia en qué sugiere mientras tanto.
+La diferencia principal está entre deducir con restricciones (media y difícil) y no hacerlo (fácil y azar). La difícil apenas supera a la media porque **las dos acusan en el mismo momento**, cuando el motor demuestra la solución. La difícil solo se diferencia en qué sugiere mientras tanto.
 
-### 4.1 Intentos de mejorar la difícil (issue #32)
+### 4.1 Intentos de mejorar la IA difícil
 
-Con 300 partidas de `media+media+dificil` por celda (error típico de ±3 puntos):
+300 partidas de `media+media+dificil` por prueba (error típico de ±3 puntos), con las semillas 2026 y 7:
 
-| Cambio | Difícil gana | Eliminada |
+| Cambio | La difícil gana | Eliminada |
 |---|---:|---:|
-| Línea base | 48,0 % (semilla 2026), 44,0 % (semilla 7) | 0 % |
-| Minimizar el nº de sobres distintos que quedan | 38,7 % | 0 % |
-| Minimizar la probabilidad de fallar si hubiera que acusar | 49,0 % | 0 % |
-| 600 muestras (4x más tiempo) / 60 muestras | 49,3 % / 50,7 % | 0 % |
+| Línea base | 48,0 % / 44,0 % | 0 % |
+| Minimizar el número de sobres distintos | 38,7 % | 0 % |
+| Minimizar la probabilidad de fallar | 49,0 % | 0 % |
+| 600 muestras / 60 muestras | 49,3 % / 50,7 % | 0 % |
 | **Acusar con riesgo, umbral 0,4** | **58,0 % / 55,3 %** | 9,3 % / 10,7 % |
-| Umbral 0,3 | 58,0 % / 54,3 % | 18,0 % / 20,3 % |
 | Umbral 0,2 | 48,7 % | 42,0 % |
 
-Cambiar *qué sugiere* (otro objetivo, más o menos muestras) no mejora. Lo que sí mejora es *cuándo acusa*: con un umbral de 0,4 gana entre 8 y 11 puntos más, a costa de quedar eliminada en un 10 % de las partidas. Con 0,2 acusa tan mal que no compensa. Por eso la difícil sigue acusando solo con certeza por defecto y el umbral es una opción explícita (`dificil_accion(K, [umbral(0.4)], A)`). Detalle en `resultados/dificil_umbral.md`.
+Cambiar qué sugiere no mejora. Cambiar cuándo acusa sí: con umbral 0,4 gana entre 8 y 11 puntos más, a costa de quedar eliminada en un 10 % de las partidas. Por defecto sigue acusando solo con certeza; el umbral es una opción (`dificil_accion(K, [umbral(0.4)], A)`). Detalle en `resultados/dificil_umbral.md`.
 
-## 5. Resultados negativos y lo que se aprendió
+## 5. Resultados negativos y lo aprendido
 
-Esta sección es tan importante como las anteriores: son cosas razonables que se probaron y no funcionaron.
+1. **El etiquetado aleatorio de CLP(FD) es un muestreador sesgado.** `labeling([random_variable(S), random_value(S)], …)` genera mundos válidos, pero favorece unos sobre otros: más del 27 % de las medidas se desviaba más de 5 puntos. Descartado.
+2. **Gibbs por bloques** (liberar 5 cartas, resolver el bloque y elegir una solución al azar) mezclaba mal y tardaba 4 s con 5 jugadores. Descartado.
+3. **Repetir la carta ya enseñada** para dar menos información no produce mejora medible: 70 victorias contra 70 frente a una copia que elige al azar.
+4. **Cambiar el objetivo de la difícil o el número de muestras** no la mejora (sección 4.1).
+5. **Las restricciones se pierden en silencio** con `forall`, lambdas, `findall` y `assert`, sin ningún error. Solución: `maplist` con predicados auxiliares.
+6. **Carrera en la autocarga.** `include/3` fallaba de forma intermitente ("procedure does not exist") porque varios hilos cargaban la misma biblioteca a la vez. Se resolvió importando `library(apply)` explícitamente en todos los módulos.
+7. **plunit comparte espacio de nombres.** Dos unidades o ayudantes con el mismo nombre solo dan un aviso y los tests no se ejecutan. El CI lo detectó (9 tests no corrían) y ahora falla si aparece ese aviso.
+8. **Pocas partidas engañan.** Con 100 partidas el error es de ±5 puntos; la difícil pasó de parecer un 60 % a un 46 % solo por la muestra. Para diferencias pequeñas hacen falta 300 partidas.
+9. **Las búsquedas fallidas del metaintérprete son caras.** Una carta sin prueba llegó a tardar 425 s. Se añadieron profundidad máxima, memoria de `conocidas_de/5` y el límite de 2 s por carta.
 
-1. **El etiquetado aleatorio de CLP(FD) es un muestreador sesgado.** Para estimar probabilidades hacen falta mundos posibles al azar. `labeling([random_variable(S), random_value(S)], …)` genera mundos válidos pero favorece unos sobre otros: más del 27 % de las mediciones se desviaba más de 5 puntos. **Descartado.**
-2. **Gibbs por bloques** (liberar 5 cartas, resolver el bloque, elegir una solución al azar) mezclaba mal y era lentísimo: 4 s con 5 jugadores. **Descartado.**
-3. **Repetir la carta que ya enseñó** (para dar menos información al refutar) es razonable pero no se nota. Se comparó con una copia idéntica que elige al azar: 70 victorias contra 70. La IA media deduce tanto que regalar una carta apenas importa. Se quedó como resultado negativo en vez de afirmarlo sin comprobarlo.
-4. **Cambiar lo que optimiza la difícil, o mirar más mundos, no la mejora** (sección 4.1).
-5. **Las restricciones se pierden en silencio.** `forall`, lambdas, `findall` y `assert` copian o deshacen las restricciones CLP(FD) sin dar error; la IA "olvidaba" lo observado. Solución: `maplist` con predicados auxiliares y un `K` que se pasa por referencia.
-6. **Una carrera real en la autocarga.** `include/3` fallaba de forma intermitente ("procedure does not exist") porque varios hilos cargaban a la vez la misma biblioteca. Se arregló importando `library(apply)` explícitamente en todos los módulos.
-7. **plunit comparte espacio de nombres.** Al cargar todos los tests juntos, dos ayudantes o unidades con el mismo nombre dan solo un *aviso* y **los tests no corren**. El CI avisó de que 9 tests no se ejecutaban; ahora el CI falla si aparece ese aviso.
-8. **Medir con poca muestra engaña.** Con 100 partidas el error es de ±5 puntos; la difícil pasó de parecer 60 % a 46 % solo por azar de muestra. Para ver diferencias pequeñas hicieron falta 300 partidas, y por eso `tests/torneo.pl` acepta una sola combinación.
-9. **Las búsquedas fallidas son caras.** Antes de poner un límite y una memoria en el metaintérprete, una carta sin prueba podía tardar 425 s en agotar la búsqueda. Ahora hay profundidad máxima, memoria de `conocidas_de/5` y límite de 2 s por carta.
-10. **Duplicados que parecían contradicciones.** 199 "contradicciones" de la cobertura eran pruebas duplicadas por `findall`; `once/1` por carta lo resolvió.
-11. **La caché del navegador servía CSS viejo**, y CSS grid con `1fr` no baja del contenido (`minmax(0,1fr)` sí).
+## 6. Pruebas y organización
 
-## 6. Cómo se probó y cómo se trabajó
-
-- **617 tests de unidad** con plunit (juego, deducción, consola, IAs, explicación, jugadores, bucle de turnos, API web y servidor), que corren en unos tres minutos con `swipl -q -g run_tests -t halt tests/todos.pl`. El código tiene unas 3 600 líneas en `src/` y 4 800 en `tests/`.
-- **Pruebas de mutación manuales:** se rompe el código a propósito y se comprueba que algún test falla. Para el metaintérprete se hicieron 13 mutaciones (quitar una condición de una regla, mezclar la memoria entre jugadores, saltar al jugador 1…) y los tests detectaron las 13; en la explicación de la web, 4 de 4. Varias mutaciones sobrevivieron a la primera versión de los tests y obligaron a mejorarlos. Un ejemplo: con jugadores al azar casi nadie acierta la acusación (2 de 300 partidas), así que las pruebas del final por acierto no probaban nada hasta que se añadió una prueba por propiedad.
-- **100 partidas largas** entre IAs (`tests/partidas_largas.pl`) con 3, 4 y 5 jugadores y mezclas de niveles: ninguna con error ni con una deducción incorrecta (la media nunca descarta el sobre real).
-- **Hilos:** cada partida web corre en su propio hilo, con una cola de mensajes y una foto publicada bajo `mutex`. El torneo juega partidas en paralelo con `concurrent/3` y la misma semilla da la misma tabla en serie y en paralelo.
-- **Integración continua** en GitHub Actions con `swipl:stable`, que además falla si un grupo de tests no se carga.
-- **Organización:** Scrumban en GitHub Projects (Backlog → Listo → En curso, máximo 2 → Probando → Hecho), un issue por tarea con tamaño S/M/L, un milestone por fase semanal y commits Conventional Commits con `Closes #N`. Una nota por issue con lo aprendido, que es la fuente de este informe.
+- **617 tests de unidad** con plunit (juego, deducción, consola, IAs, explicación, jugadores, turnos, API web y servidor), que corren en unos tres minutos. El código tiene unas 3 600 líneas en `src/` y 4 800 en `tests/`.
+- **Pruebas de mutación manuales:** se rompe el código a propósito y se comprueba que algún test falla. En el metaintérprete, 13 de 13 mutaciones detectadas; en la explicación de la web, 4 de 4. Varias sobrevivieron a la primera versión de los tests y obligaron a mejorarlos. Por ejemplo, como un jugador al azar casi nunca acierta (2 de 300 partidas), las pruebas del final por acierto no probaban nada hasta que se añadió una prueba por propiedad.
+- **100 partidas largas** entre IAs (`tests/partidas_largas.pl`) con 3, 4 y 5 jugadores: ninguna con error ni con una deducción incorrecta.
+- **Hilos:** cada partida web corre en su propio hilo, con una cola de mensajes y una foto publicada bajo `mutex`. El torneo juega en paralelo con `concurrent/3` y da la misma tabla en serie y en paralelo.
+- **Integración continua** en GitHub Actions con `swipl:stable`.
+- **Pruebas con personas:** varios compañeros jugaron partidas completas y no encontraron fallos.
+- **Organización:** Scrumban en GitHub Projects (Backlog → Listo → En curso, máximo 2 → Probando → Hecho), un issue por tarea con tamaño S/M/L, un milestone por fase y commits Conventional Commits. Cada issue tiene una nota con lo aprendido, que sirvió de base para este informe.
 
 ## 7. Limitaciones y trabajo futuro
 
-- La explicación no cubre razonamientos que combinan varias refutaciones o exigen buscar. Además, buscar una prueba que no existe puede no terminar nunca: por eso cada carta tiene un límite de 2 s (en la medición, 127 de 45 738 cartas lo pasaron). Sin ese límite, la medición de cobertura se quedó más de una hora sin terminar.
-- La difícil no tiene en cuenta qué aprenden los rivales con cada sugerencia (la idea "dar menos información" quedó sin probar).
-- No hay modelo del jugador humano ni aprendizaje: las IAs juegan igual contra cualquiera.
-- Con más de 5 jugadores la difícil sería más lenta.
-- La libreta no explica por qué una carta está descartada al pulsarla.
-- El servidor está pensado para pruebas en red local, sin cuentas ni persistencia entre reinicios.
+- La explicación no cubre razonamientos que combinan varias refutaciones, y necesita un límite de tiempo porque buscar una prueba que no existe puede no terminar.
+- La IA difícil no tiene en cuenta qué aprenden los rivales de sus sugerencias.
+- Las IAs no modelan al jugador humano ni aprenden de él.
+- Con más de 5 jugadores la IA difícil sería más lenta.
+- La libreta no explica por qué una carta está descartada.
+- El servidor está pensado para una red local, sin cuentas ni persistencia entre reinicios.
 
-## 8. Anexos
-
-### 8.1 Cómo ejecutar
+## 8. Anexo
 
 ```
-swipl src/jugar.pl              consola
-swipl src/servir.pl             web en http://localhost:8080
-swipl src/demo.pl               demo: IAs jugando solas
-swipl -q -g run_tests -t halt tests/todos.pl
-swipl tests/torneo.pl           torneo (resultados/)
+swipl src/jugar.pl                               consola
+swipl src/servir.pl                              web en http://localhost:8080
+swipl src/demo.pl                                demo: IAs jugando solas
+swipl -q -g run_tests -t halt tests/todos.pl     tests
+swipl tests/torneo.pl                            torneo (resultados/)
 ```
 
-### 8.2 Estructura
-
-`src/juego.pl` (mazo y reparto) → `deduccion.pl` (CLP(FD)) → `ia.pl` (los niveles) → `jugador.pl`/`turnos.pl` (protocolo y bucle) → `puente.pl`/`servidor.pl` (web) y `explicacion.pl` (metaintérprete). `web/` es la interfaz. Detalle en `PLAN.md`.
-
-### 8.3 Datos
-
-`resultados/torneo.md`, `resultados/torneo.csv`, `resultados/dificil_umbral.md`.
-
-### 8.4 Pruebas con otras personas (pendiente, issue #26)
-
-_Se rellena con: cuántas personas, qué dispositivos, dónde dudaron, qué falló, qué se corrigió y qué queda como limitación._
+Estructura: `juego.pl` (mazo y reparto) → `deduccion.pl` (CLP(FD)) → `ia.pl` (niveles) → `jugador.pl` / `turnos.pl` (protocolo y bucle) → `puente.pl` / `servidor.pl` (web), más `explicacion.pl` (metaintérprete). La interfaz está en `web/`, el diseño en `PLAN.md` y los datos en `resultados/`.
