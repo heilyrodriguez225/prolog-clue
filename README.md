@@ -12,11 +12,28 @@ Los oponentes son una IA escrita en Prolog. Cada jugada (quién mostró una cart
 
 ## Estado
 
-🚧 En desarrollo. **Ya se puede jugar una partida completa por la terminal** contra IAs de cuatro niveles y en el navegador. Falta la explicación de las deducciones.
+✅ Terminado. Se juega por la terminal y en el navegador contra IAs de cuatro niveles, con libreta asistida, modo demo y explicación de las deducciones. El informe del proyecto está en [`docs/INFORME.md`](docs/INFORME.md).
 
-## Requisitos
+## Instalación
 
-- [SWI-Prolog](https://www.swi-prolog.org/) 9 o superior
+Solo hace falta [SWI-Prolog](https://www.swi-prolog.org/) 9 o superior (se ha probado con la 10). No hay más dependencias: el servidor web usa las bibliotecas que trae SWI-Prolog.
+
+| Sistema | Cómo instalar SWI-Prolog |
+|---|---|
+| Ubuntu / Debian | `sudo apt install swi-prolog` (o el PPA `ppa:swi-prolog/stable` para una versión reciente) |
+| Arch | `sudo pacman -S swi-prolog` |
+| macOS | `brew install swi-prolog` |
+| Windows | El instalador de https://www.swi-prolog.org/download/stable (marca la opción de añadir `swipl` al PATH) |
+
+Comprueba la versión y descarga el proyecto:
+
+```bash
+swipl --version
+git clone https://github.com/heilyrodriguez225/prolog-clue.git
+cd prolog-clue
+```
+
+Todos los comandos de abajo se ejecutan desde esa carpeta.
 
 ## Jugar
 
@@ -69,6 +86,14 @@ Abre http://localhost:8080. En la pantalla de inicio eliges tu nombre, de 2 a 4 
 |---|---|
 | ![Diálogo para elegir qué carta enseñar](docs/capturas/refutar.png) | ![La partida en una pantalla de móvil](docs/capturas/partida_movil.png) |
 
+| Modo demo, paso a paso | Fin de la partida |
+|---|---|
+| ![La IA juega sola: cada turno sale en una ventana y su libreta se va rellenando](docs/capturas/demo.png) | ![Quién ganó, el sobre y las cartas de cada rival](docs/capturas/fin.png) |
+
+| ¿Cómo lo dedujo? |
+|---|
+| ![La explicación de la IA ganadora, carta por carta y con el turno de cada observación](docs/capturas/explicacion.png) |
+
 La página se adapta a pantallas pequeñas: en el móvil la mesa, el historial y la libreta van en una columna, con la mano al final. Los bocetos de partida (`diseno/`) no forman parte de la página.
 
 La **libreta** del detective se rellena sola con lo que deduce el motor (descartadas, cartas seguras y el % de cada carta); se puede apagar al crear la partida. Marcando *Modo demo* juega la IA en tu lugar y ves su libreta pensar.
@@ -109,7 +134,7 @@ La IA dedujo la solución sin haber visto esas cartas, solo a partir de quién r
 swipl -q -g run_tests -t halt tests/todos.pl
 ```
 
-Ejecuta los 617 tests (`tests/test_juego.pl`, `tests/test_deduccion.pl`, `tests/test_consola.pl`, `tests/test_ia.pl`, `tests/test_explicacion.pl`, `tests/test_jugador.pl`, `tests/test_turnos.pl`, `tests/test_sherlog.pl` y `tests/test_servidor.pl`, con [plunit](https://www.swi-prolog.org/pldoc/man?section=plunit)). Muestra el progreso, marca con `FAILED` los que fallen y termina con código 0 si todos pasan o con 1 si alguno falla (se comprueba con `echo $status` en fish, o `echo $?` en bash). Tarda unos dos minutos (los tests de probabilidades y las partidas completas con la IA media son los más lentos). Los de la consola no usan el teclado: leen de un texto y escriben en otro.
+Ejecuta los 617 tests (`tests/test_juego.pl`, `tests/test_deduccion.pl`, `tests/test_consola.pl`, `tests/test_ia.pl`, `tests/test_explicacion.pl`, `tests/test_jugador.pl`, `tests/test_turnos.pl`, `tests/test_sherlog.pl` y `tests/test_servidor.pl`, con [plunit](https://www.swi-prolog.org/pldoc/man?section=plunit)). Muestra el progreso, marca con `FAILED` los que fallen y termina con código 0 si todos pasan o con 1 si alguno falla (se comprueba con `echo $status` en fish, o `echo $?` en bash). Tarda unos tres minutos (los tests de probabilidades y las partidas completas con la IA media son los más lentos). Los de la consola no usan el teclado: leen de un texto y escriben en otro.
 
 Para ejecutar solo un archivo:
 
@@ -141,7 +166,16 @@ swipl tests/torneo.pl
 
 Juega las 20 combinaciones posibles de tres niveles (`azar`, `facil`, `media`, `dificil`), 100 partidas cada una, con los asientos rotando. Mide victorias, jugadores eliminados por acusar mal y turnos por partida, y escribe `resultados/torneo.csv`, `resultados/torneo.md` y `resultados/torneo_tiempos.csv`. Usa todos los hilos del ordenador (en 12 hilos tarda unos 12 minutos). Con la misma semilla da exactamente la misma tabla, en serie o en paralelo (los tiempos van en un archivo aparte porque dependen de la máquina). Acepta partidas, semilla, hilos (o `serie`) y carpeta de salida: `swipl tests/torneo.pl 20 7 4 /tmp/res`. Con un quinto argumento juega solo una combinación (`swipl tests/torneo.pl 300 2026 12 /tmp/res media+media+dificil`), y con `SHERLOG_UMBRAL=0.4` la difícil acusa antes, con riesgo; los resultados de esos experimentos están en `resultados/dificil_umbral.md`.
 
-Resultado con la semilla 2026: la difícil gana 1,64 veces lo que le tocaría, la media 1,56, la fácil 0,60 y el azar 0,21. La difícil contra dos medias gana el 46 % de las partidas (el 33 % sería jugar igual); la diferencia con la media es pequeña.
+Resultado con la semilla 2026 (2000 partidas; tabla completa en [`resultados/torneo.md`](resultados/torneo.md)):
+
+| Nivel | Victorias | Esperadas si todos jugaran igual | Ventaja | Eliminado por acusar mal |
+|---|---:|---:|---:|---:|
+| azar | 103 | 500 | 0,21x | 58,8 % |
+| fácil | 300 | 500 | 0,60x | 0 % |
+| media | 778 | 500 | 1,56x | 0 % |
+| difícil | 819 | 500 | 1,64x | 0 % |
+
+La difícil apenas supera a la media porque las dos acusan en el mismo momento, cuando la solución es segura. Contra dos medias gana el 48 % de 300 partidas (el 33 % sería jugar igual); dejándola acusar con riesgo (umbral 0,4) sube al 58 %, pero queda eliminada en una de cada diez ([`resultados/dificil_umbral.md`](resultados/dificil_umbral.md)).
 
 ### Partidas largas
 
@@ -158,9 +192,10 @@ No forma parte de `todos.pl` porque tarda más.
 - [x] Motor de deducción con restricciones
 - [x] Partida completa en consola: turnos, sugerencias, refutaciones y acusación
 - [x] Niveles de IA: fácil, medio (deducción) y difícil (ganancia de información)
-- [ ] Explicación de por qué la IA acusa (metaintérprete)
-- [ ] Interfaz web con la libreta de detective de la IA
-- [ ] Torneo entre niveles de IA
+- [x] Explicación de por qué la IA acusa (metaintérprete)
+- [x] Interfaz web con la libreta de detective de la IA
+- [x] Torneo entre niveles de IA
+- [x] Informe ([`docs/INFORME.md`](docs/INFORME.md))
 
 ## Conceptos de programación declarativa
 
@@ -172,3 +207,7 @@ No forma parte de `todos.pl` porque tarda más.
 | Probabilidad de cada carta | Backtracking y `findall` sobre los mundos posibles |
 | Estrategia de la IA | Aritmética y ganancia de información |
 | "¿Por qué acusó la IA?" | Metaprogramación (metaintérprete) |
+
+## Licencia
+
+[MIT](LICENSE).

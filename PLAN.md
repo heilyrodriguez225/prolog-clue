@@ -74,10 +74,13 @@ src/
   puente.pl       el jugador web: cola de jugadas y foto del estado (entre hilos)
   servidor.pl     API HTTP/JSON (library(http)) y la página de web/
   servir.pl       el programa: swipl src/servir.pl [puerto]
+  demo.pl         la demo por terminal: una IA juega y explica su acusación
 web/              página del juego (HTML, CSS, JS)
 diseno/           bocetos y láminas de las cartas (no se sirven)
+docs/INFORME.md   el informe del proyecto
 docs/capturas/    capturas de la página para el README y la defensa
-tests/            tests con plunit
+tests/            tests con plunit, más los scripts de medición (torneo, cobertura, partidas largas)
+resultados/       tablas del torneo y de los experimentos con la IA difícil
 ```
 
 La interfaz web no tiene lógica de juego: solo muestra el estado y envía las acciones del jugador. **Todas las reglas y la IA viven en Prolog.**
@@ -97,7 +100,7 @@ La consola tiene el mismo cuidado. `consola.pl` solo conoce las cartas (`juego.p
 
 ### El protocolo de jugador
 
-El bucle de la partida (`juego.pl`) solo habla con los jugadores mediante un **protocolo común**, sin saber de qué tipo es cada uno (azar, humano, fácil, media o difícil).
+El bucle de la partida (`turnos.pl`) solo habla con los jugadores mediante un **protocolo común**, sin saber de qué tipo es cada uno (azar, humano, fácil, media o difícil).
 
 **Dos estados separados.** La partida (`partida/5`, ver §2) guarda lo que es verdad: el sobre, las manos y lo público. Los jugadores van en una **lista aparte**, que el bucle pasa de turno en turno:
 
@@ -281,9 +284,10 @@ Los `POST` devuelven el estado enseguida; **la página consulta `GET` cada poco*
 
 | Nivel | Comportamiento |
 |---|---|
+| Azar | Sugiere y acusa al azar. Es la referencia con la que comparar a los demás |
 | Fácil | Sugiere al azar entre las cartas que no ha visto, solo recuerda las que le enseñan y acusa cuando le queda una sola de cada tipo |
 | Medio | Convierte en restricciones lo que ve (sugerencias de todos, quién no pudo refutar, cartas que le enseñan y acusaciones fallidas), sugiere entre las cartas que aún pueden estar en el sobre y acusa solo cuando `solucion_segura/2` lo demuestra. Al refutar repite la carta que ya enseñó a ese jugador, para no regalar información |
-| Difícil | Además elige la sugerencia que más reduce la incertidumbre (ganancia de información) |
+| Difícil | Además elige la sugerencia que más reduce la incertidumbre (ganancia de información). Con la opción `umbral(P)` puede acusar sin certeza cuando la solución más probable llega a P (#32); por defecto no la usa |
 
 ### La explicación (`explicacion.pl`)
 
@@ -318,7 +322,7 @@ El motor CLP(FD) deduce pero no sabe explicar: sus restricciones no guardan el p
 
 **Regla principal:** al final de F2 tiene que existir un juego completo en consola. Todo lo posterior es mejora.
 
-Estado: F0 a F3 están hechas, con el juego completo en consola y en navegador. En F4 quedan las pruebas con otras personas, el informe (`docs/INFORME.md`) y la demo.
+Estado: las cinco fases están hechas. El juego se juega en consola y en navegador, y el informe está en `docs/INFORME.md`. Solo falta preparar la demo de la defensa (#29).
 
 ## §6 Conceptos del curso
 
