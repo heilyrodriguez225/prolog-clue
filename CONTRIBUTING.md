@@ -1,6 +1,6 @@
 # Cómo trabajo en este repo
 
-Proyecto personal, una sola persona, **commits directos a `main`**. Este documento es mi flujo de trabajo para no perderme: qué hacer, en qué orden y cómo dejar rastro.
+Proyecto personal, una sola persona. Hasta F4 los **commits fueron directos a `main`**; el trabajo de la app móvil (M0–M5) va en la rama `app-movil` (ver abajo). Este documento es mi flujo de trabajo para no perderme: qué hacer, en qué orden y cómo dejar rastro.
 
 ## Herramientas
 
@@ -68,6 +68,28 @@ Closes #12
 
 **Tipos:** `feat`, `fix`, `docs`, `test`, `refactor`, `perf`, `chore`, `design`.
 
-**Áreas:** `juego`, `deduccion`, `ia`, `consola`, `web`, `explicacion`, `informe`.
+**Áreas:** `juego`, `deduccion`, `ia`, `consola`, `web`, `explicacion`, `informe`, y para la app móvil `movil`, `android`, `wasm`, `multijugador`.
 
 Ejemplo: `feat(deduccion): generalizar el motor a N jugadores` + `Closes #5`.
+
+## Trabajo de la app móvil (rama `app-movil`)
+
+Los milestones **M0–M5** (Android, WASM y multijugador) se hacen en la rama `app-movil`, no en `main`. `main` es la versión entregada del proyecto y no cambia hasta el PR final.
+
+| Hito | Contenido |
+|---|---|
+| **M0** | Preparación y prueba de viabilidad |
+| **M1** | Prolog sin hilos |
+| **M2** | Prolog dentro de la página (WASM) |
+| **M3** | App Android (APK) |
+| **M4** | Multijugador por internet |
+| **M5** | Wi-Fi local y Bluetooth (opcional) |
+
+Flujo:
+
+1. `git switch app-movil` antes de empezar cualquier tarea `M…`.
+2. El ciclo de una tarea y el formato de commit son los de arriba (los títulos de los issues empiezan por `M1·02`, etc.).
+3. **`Closes #N` no cierra el issue** mientras el commit esté en `app-movil`: GitHub solo lo hace al llegar a la rama por defecto. Se cierra a mano al terminar la tarea (`gh issue close N`) y se mueve la tarjeta a *Hecho*. En el commit se usa `Refs #N`.
+4. Si hace falta arreglar algo de `main` (un bug de la versión entregada), se hace en `main` y se trae con `git merge main` a `app-movil`.
+5. Al cerrar **M3** (APK instalable) se abre **un PR `app-movil` → `main`**. M4 y M5 pueden seguir en la misma rama o en ramas hijas.
+6. Los tests (`tests/`) deben pasar en cada commit de la rama.
