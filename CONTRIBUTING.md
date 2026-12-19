@@ -90,6 +90,7 @@ Flujo:
 1. `git switch app-movil` antes de empezar cualquier tarea `M…`.
 2. El ciclo de una tarea y el formato de commit son los de arriba (los títulos de los issues empiezan por `M1·02`, etc.).
 3. **`Closes #N` no cierra el issue** mientras el commit esté en `app-movil`: GitHub solo lo hace al llegar a la rama por defecto. Se cierra a mano al terminar la tarea (`gh issue close N`) y se mueve la tarjeta a *Hecho*. En el commit se usa `Refs #N`.
-4. Si hace falta arreglar algo de `main` (un bug de la versión entregada), se hace en `main` y se trae con `git merge main` a `app-movil`.
+4. `main` está **protegido en GitHub**: no admite push directo (tampoco del dueño), ni force-push, ni borrado; solo cambia con un PR. Si hace falta arreglar algo de `main` (un bug de la versión entregada), se hace en una rama corta, se une con un PR y después se trae con `git merge main` a `app-movil`.
 5. Al cerrar **M3** (APK instalable) se abre **un PR `app-movil` → `main`**. M4 y M5 pueden seguir en la misma rama o en ramas hijas.
 6. Los tests (`tests/`) deben pasar en cada commit de la rama.
+7. Ni los commits ni los PR llevan líneas `Co-Authored-By` de Claude ni la marca «Generated with Claude Code». Los commits y los PR van solo a nombre de quien los hace.
