@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sherlog · prueba WASM</title>
+<style>
+  body { font: 16px system-ui, sans-serif; margin: 0; padding: 16px; background: #14181f; color: #e8e8e8; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  p, li { color: #b8bec8; line-height: 1.4; }
+  button { font: inherit; padding: 14px 20px; border: 0; border-radius: 10px; background: #e0b34a; color: #14181f; font-weight: 700; min-height: 48px; }
+  button:disabled { opacity: .5; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; font-variant-numeric: tabular-nums; }
+  th, td { text-align: right; padding: 6px 8px; border-bottom: 1px solid #2c3340; }
+  th:first-child, td:first-child { text-align: left; }
+  .lento { color: #ff8a80; font-weight: 700; }
+  .ok { color: #8bd48b; }
+  pre { background: #0d1015; padding: 10px; border-radius: 8px; overflow: auto; font-size: 12px; white-space: pre-wrap; }
+  #estado { margin: 12px 0; min-height: 1.4em; }
+</style>
+</head>
+<body>
+<h1>Sherlog · prueba de la IA en WASM</h1>
+<p>Mide cuánto tarda en arrancar Prolog y en decidir cada IA, en este dispositivo.</p>
+<button id="ir">Ejecutar la prueba</button>
+<div id="estado"></div>
+<div id="salida"></div>
+<pre id="informe" hidden></pre>
+<button id="copiar" hidden>Copiar el informe</button>
+<script src="swipl-bundle.js"></script>
+<script type="module" src="main.js"></script>
+</body>
+</html>

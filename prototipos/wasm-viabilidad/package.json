@@ -1,0 +1,6 @@
+{
+  "name": "sherlog-wasm-viabilidad",
+  "private": true,
+  "description": "Prueba de viabilidad (M0·03): la IA de Sherlog en swipl-wasm, medida en el navegador y en un móvil",
+  "dependencies": { "swipl-wasm": "8.3.1" }
+}
