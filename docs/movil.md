@@ -110,9 +110,9 @@ El issue #36 proponía que el estado de la partida sea **un valor** que se pasa 
 
 **Cómo se guarda la partida con la opción A:** se guardan la **semilla** y la **lista de jugadas del humano** (y de la IA, si hiciera falta). Al retomar se crea un motor nuevo con la misma semilla y se reproducen las jugadas hasta el mismo punto. Es determinista porque el único azar es `random_*`, y se puede fijar con `set_random(seed(S))`. Hay que comprobar en #41 que es cierto: misma semilla, mismas decisiones.
 
-**Recomendación:** A. Es mucho menos trabajo, la IA no se toca y el guardado se resuelve con repetición de jugadas. La idea de B (#36) se reduce a definir **qué se guarda** (semilla y jugadas) en lugar de un estado serializable completo.
+**Decisión (aprobada): A.** Es mucho menos trabajo, la IA no se toca y el guardado se resuelve con repetición de jugadas. La idea de B (#36) se reduce a definir **qué se guarda** (semilla y jugadas) en lugar de un estado serializable completo.
 
-Esto es una propuesta y no está aplicada: #36, #37 y #51 siguen como estaban hasta que se confirme.
+Aplicada en los issues: #36 (semilla, jugadas y registro), #37 (el turno humano cede el control), #38 (API sobre motores), #41 (comprueba la reproducción) y #51 (guardar y retomar).
 
 ## 5. Preguntas abiertas (se resuelven en #35 y M1)
 
@@ -126,10 +126,10 @@ Esto es una propuesta y no está aplicada: #36, #37 y #51 siguen como estaban ha
 
 | Issue | Efecto del mapa |
 |---|---|
-| #36 M1·01 (estado serializable) | Propuesta: pasa a «semilla + jugadas + registro del humano» (ver 4) |
-| #37 M1·02 (puente por pasos) | Se simplifica: `esperar/2` pasa a `engine_yield`/`engine_fetch` |
-| #38 M1·03 (API por pasos) | `api_*` crean un motor y lo avanzan con `engine_post` |
+| #36 M1·01 | Reescrito: «partida reproducible: semilla, jugadas y registro del humano» (ver 4) |
+| #37 M1·02 | Reescrito: `esperar/2` pasa a `engine_yield`/`engine_fetch` |
+| #38 M1·03 | Reescrito: `api_*` crean un motor y lo avanzan con `engine_post` |
 | #39 M1·04 (límite de inferencias) | Confirmado: `call_with_inference_limit/3` existe. Hay que quitar también `library(time)` |
 | #40 M1·05 | Hay que **separar** `api_*` del HTTP de `servidor.pl` (2.5) |
-| #51 M3·04 (guardar partida) | Se resuelve con semilla y jugadas (4) |
+| #51 M3·04 | Reescrito: se guarda con semilla y jugadas (4) |
 | #43 M2·02 (`prolog.js`) | Los diccionarios ya llegan como objetos JS |
